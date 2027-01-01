@@ -1,3 +1,4 @@
+import { Controls } from "./controls.mjs";
 import {
   FilesetResolver,
   FaceLandmarker,
@@ -16,9 +17,7 @@ let face,
   hands,
   stream,
   mode = 1,
-  x = 0.565,
-  y = 0.48,
-  drag = false,
+  controls,
   points = [],
   head,
   last = -1,
@@ -32,11 +31,7 @@ function scan(source) {
   });
   head = face.detectForVideo(source, now).faceLandmarks[0]?.map(map);
   points = hands.detectForVideo(source, now).landmarks.map((h) => h.map(map));
-  const pinch = points.find((h) => dist(h[4], h[8]) < 0.32 * dist(h[0], h[9]));
-  if (stream && pinch && !drag) {
-    x += (pinch[8].x / canvas.width - x) * 0.45;
-    y += (pinch[8].y / canvas.height - y) * 0.45;
-  }
+  if (stream) controls.update(points, now);
 }
 function bones(h) {
   const scale = dist(h[0], h[9]) / 100;
@@ -108,24 +103,7 @@ function draw() {
   ctx.restore();
   ctx.fillStyle = "#100d2044";
   ctx.fillRect(0, 0, W, H);
-  const w = Math.min(0.39 * W, 0.68 * H),
-    h = 0.69 * H;
-  const X = x * W,
-    Y = y * H;
-  const boxes = [
-    [[X - w / 2, Y - h / 2, w, h]],
-    [
-      [X - w * 0.96, Y - h / 2, w * 0.92, h],
-      [X + w * 0.04, Y - h / 2, w * 0.92, h],
-    ],
-    [-1, 0, 1].map((i) => [
-      X - W * 0.38,
-      Y + h * (i * 0.34 - 0.14),
-      W * 0.76,
-      h * 0.28,
-    ]),
-    [[0, 0, W, H]],
-  ][mode];
+  const { boxes } = controls;
   ctx.save();
   ctx.beginPath();
   for (const b of boxes) ctx.rect(...b);
@@ -147,13 +125,20 @@ function draw() {
   points.forEach(bones);
   ctx.restore();
   if (mode !== 3)
-    for (const [u, v, s, t] of boxes) {
-      ctx.strokeStyle = "#eee2ff77";
+    for (const box of boxes) {
+      const [u, v, s, t] = box;
+      const cursors = controls.pointer ? [controls.pointer] : controls.tracks;
+      const focus =
+        cursors.find((c) => c.grab?.box === box) ||
+        cursors.find((c) => !c.grab && c.hover?.box === box);
+      const color = focus?.grab ? "#77ffdc" : focus ? "#cfabff" : "#f5efff";
+
+      ctx.strokeStyle = focus ? color : "#eee2ff77";
       ctx.lineWidth = 1;
       ctx.setLineDash([3, 4]);
       ctx.strokeRect(u, v, s, t);
       ctx.setLineDash([]);
-      ctx.strokeStyle = "#f5efff";
+      ctx.strokeStyle = color;
       ctx.lineWidth = 2;
       for (const i of [0, 1])
         for (const j of [0, 1]) {
@@ -164,8 +149,32 @@ function draw() {
           ctx.lineTo(A, B);
           ctx.lineTo(A, B + (1 - 2 * j) * 21);
           ctx.stroke();
+          const corner = (focus?.grab || focus?.hover)?.corner;
+          const hot = corner && corner[0] === i && corner[1] === j;
+          ctx.beginPath();
+          ctx.arc(A, B, controls.unit * (hot ? 0.016 : 0.007), 0, Math.PI * 2);
+          ctx.fillStyle = hot ? "#77ffdc" : color;
+          ctx.fill();
         }
     }
+  for (const c of controls.tracks) {
+    ctx.beginPath();
+    ctx.arc(
+      c.x,
+      c.y,
+      controls.unit * (c.closed ? 0.012 : 0.022),
+      0,
+      Math.PI * 2,
+    );
+    ctx.strokeStyle = c.grab ? "#77ffdc" : c.hover ? "#dfbaff" : "white";
+    ctx.fillStyle = c.grab ? "#77ffdcaa" : "#17122166";
+    ctx.lineWidth = 3;
+    ctx.fill();
+    ctx.stroke();
+  }
+}
+function layout() {
+  controls = new Controls(canvas.width, canvas.height, mode);
 }
 function loop() {
   if (stream && video.readyState >= 2 && video.currentTime !== last) {
@@ -182,6 +191,7 @@ function reset() {
   canvas.width = 1280;
   canvas.height = 720;
   last = -1;
+  layout();
   scan(demo);
   draw();
   status.value = "●  DEMO";
@@ -200,6 +210,7 @@ $("#camera").onclick = async () => {
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;
     stream = video.srcObject;
+    layout();
     status.value = "●  LIVE";
     $("#camera").textContent = "Stop camera";
   } catch {
@@ -216,24 +227,59 @@ document.querySelectorAll("footer nav:first-child button").forEach(
       $(".active").classList.remove("active");
       btn.classList.add("active");
       mode = i;
+      layout();
       if (ready) draw();
     }),
 );
-function move(e) {
-  const r = canvas.getBoundingClientRect();
-  x = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
-  y = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height));
+$("#reset").onclick = () => {
+  layout();
   if (ready) draw();
+};
+function position(e) {
+  const r = canvas.getBoundingClientRect();
+  return {
+    x: ((e.clientX - r.left) * canvas.width) / r.width,
+    y: ((e.clientY - r.top) * canvas.height) / r.height,
+  };
 }
 canvas.onpointerdown = (e) => {
-  drag = true;
+  if (!ready || controls.pointer) return;
+  const p = position(e),
+    grab = controls.hit(p, controls.unit * 0.05);
+  if (!grab) return;
+  controls.tracks = [];
+  controls.pointer = { ...p, grab, id: e.pointerId };
   canvas.setPointerCapture(e.pointerId);
-  move(e);
+  draw();
 };
 canvas.onpointermove = (e) => {
-  if (drag) move(e);
+  if (!ready) return;
+  const p = position(e),
+    old = controls.pointer;
+  const target = old?.grab || controls.hit(p, controls.unit * 0.05);
+  canvas.style.cursor = target?.corner
+    ? target.corner[0] === target.corner[1]
+      ? "nwse-resize"
+      : "nesw-resize"
+    : target
+      ? "move"
+      : "default";
+  if (old?.id !== e.pointerId) return;
+  controls.pointer = {
+    ...p,
+    grab: old.grab,
+    id: old.id,
+    prev: { x: old.x, y: old.y },
+  };
+  controls.apply([controls.pointer]);
+  draw();
 };
-canvas.onlostpointercapture = () => (drag = false);
+canvas.onlostpointercapture = (e) => {
+  if (controls?.pointer?.id === e.pointerId) {
+    controls.pointer = null;
+    draw();
+  }
+};
 $("#save").onclick = () => {
   if (ready) {
     const a = document.createElement("a");

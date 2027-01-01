@@ -2,7 +2,7 @@
 
 A playful simulated X-ray webcam filter. The skull and finger bones are illustrations aligned to tracked landmarks. This cannot see through objects or produce medical images.
 
-Drag the scan area with a mouse or touchscreen. In camera mode, pinch your index finger and thumb to reposition it. Try Window, Split, Bands or Full. Photo saves a PNG locally.
+Drag the scan area with a mouse or touchscreen. In camera mode, pinch inside a box to move it or pinch a corner to resize it. Two pinches in one box scale it. Open your fingers to release. Reset boxes restores the selected layout. Try Window, Split, Bands or Full. Photo saves a PNG locally.
 
 ## Run locally
 
