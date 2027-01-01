@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  />
+  <link rel="icon" href="data:," /><title>X-Ray Lens</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      background: #0e0e12;
+      color: white;
+      font: 14px Arial;
+      margin: auto;
+      width: min(1160px, 94vw, 131svh);
+      min-height: 100svh;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 16px;
+      padding: 20px 0;
+    }
+    header,
+    footer,
+    nav {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    header,
+    footer {
+      justify-content: space-between;
+    }
+    b {
+      font-size: 21px;
+      letter-spacing: -1px;
+    }
+    i {
+      color: #c3a4ff;
+      margin-right: 8px;
+    }
+    small,
+    output {
+      font: 11px monospace;
+      letter-spacing: 1px;
+      color: #cdc2df;
+    }
+    canvas {
+      width: 100%;
+      border-radius: 16px;
+      touch-action: none;
+      cursor: crosshair;
+      background: #201e29;
+      object-fit: fill;
+    }
+    button {
+      background: #24242c;
+      color: #eee;
+      border: none;
+      border-radius: 9px;
+      padding: 12px 15px;
+      font: 600 13px Arial;
+      cursor: pointer;
+    }
+    button:hover {
+      background: #393542;
+    }
+    button.active {
+      background: #433659;
+      color: #e4cdff;
+    }
+    #camera {
+      background: #cbb0ff;
+      color: #211531;
+    }
+    p {
+      margin: 0;
+      color: #aaa6b6;
+      font-size: 13px;
+    }
+    video {
+      display: none;
+    }
+    @media (max-width: 670px) {
+      footer {
+        gap: 12px;
+      }
+      button {
+        padding: 11px;
+      }
+      output {
+        font-size: 10px;
+      }
+    }
+  </style>
+  <header>
+    <b><i>◈</i>X-Ray Lens</b><output>LOADING DEMO…</output>
+  </header>
+  <canvas width="1280" height="720"></canvas
+  ><video muted playsinline></video>
+  <footer>
+    <nav>
+      <button>Window</button><button class="active">Split</button
+      ><button>Bands</button><button>Full</button>
+    </nav>
+    <nav>
+      <button id="save">↓ Photo</button
+      ><button id="camera">Start camera</button>
+    </nav>
+  </footer>
+  <p>
+    Drag to move the scan. Pinch your thumb and index finger together to move it
+    hands-free.
+  </p>
+  <script type="module" src="lens.js"></script>
+</html>
