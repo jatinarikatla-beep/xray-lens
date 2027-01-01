@@ -1,4 +1,4 @@
-import { Controls } from "./controls.mjs";
+import { Controls } from "./controls.mjs?v=3";
 import {
   FilesetResolver,
   FaceLandmarker,
@@ -103,7 +103,12 @@ function draw() {
   ctx.restore();
   ctx.fillStyle = "#100d2044";
   ctx.fillRect(0, 0, W, H);
-  const { boxes } = controls;
+  const cursors = controls.pointer ? [controls.pointer] : controls.tracks;
+  const drafts = cursors.map((c) => c.grab).filter((g) => g?.preview);
+  const boxes = controls.boxes.concat(
+    drafts.filter((g) => g.valid).map((g) => g.preview),
+  );
+
   ctx.save();
   ctx.beginPath();
   for (const b of boxes) ctx.rect(...b);
@@ -127,7 +132,7 @@ function draw() {
   if (mode !== 3)
     for (const box of boxes) {
       const [u, v, s, t] = box;
-      const cursors = controls.pointer ? [controls.pointer] : controls.tracks;
+
       const focus =
         cursors.find((c) => c.grab?.box === box) ||
         cursors.find((c) => !c.grab && c.hover?.box === box);
@@ -157,6 +162,32 @@ function draw() {
           ctx.fill();
         }
     }
+  ctx.save();
+  for (const g of drafts) {
+    ctx.strokeStyle = g.valid ? "#77ffdc" : "#ffda98";
+    ctx.lineWidth = 3;
+    ctx.setLineDash([8, 5]);
+    ctx.strokeRect(...g.preview);
+  }
+  ctx.setLineDash([]);
+  const movers = cursors.filter((c) => c.grab?.moving);
+  if (movers.length) {
+    const [x, y, w, h] = controls.bin;
+    const hot = movers.some((c) => controls.deleting(c));
+    ctx.fillStyle = hot ? "#bd2949" : "#241521e6";
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, h * 0.4);
+    ctx.fill();
+    ctx.strokeStyle = "#ff91a6";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.fillStyle = "white";
+    ctx.font = "bold " + h * 0.28 + "px Arial";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(hot ? "Release to delete" : "×  Delete", x + w / 2, y + h / 2);
+  }
+  ctx.restore();
   for (const c of controls.tracks) {
     ctx.beginPath();
     ctx.arc(
@@ -245,7 +276,7 @@ function position(e) {
 canvas.onpointerdown = (e) => {
   if (!ready || controls.pointer) return;
   const p = position(e),
-    grab = controls.hit(p, controls.unit * 0.05);
+    grab = controls.begin(p, controls.unit * 0.05);
   if (!grab) return;
   controls.tracks = [];
   controls.pointer = { ...p, grab, id: e.pointerId };
@@ -273,6 +304,13 @@ canvas.onpointermove = (e) => {
   };
   controls.apply([controls.pointer]);
   draw();
+};
+canvas.onpointerup = (e) => {
+  if (controls?.pointer?.id === e.pointerId) {
+    controls.finish(controls.pointer);
+    controls.pointer = null;
+    draw();
+  }
 };
 canvas.onlostpointercapture = (e) => {
   if (controls?.pointer?.id === e.pointerId) {

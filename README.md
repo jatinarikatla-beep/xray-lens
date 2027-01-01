@@ -18,3 +18,4 @@ The demo portrait and skull are AI-generated. The vision folder contains Google 
 
 - https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker
 - https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker
+In Window, Split or Bands, pinch in empty space and drag diagonally until the outline turns green. Release to add the box. To remove one, drag its interior and release your pinch over Delete. Losing tracking cancels an unfinished creation or deletion.

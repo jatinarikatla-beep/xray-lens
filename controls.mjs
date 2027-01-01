@@ -46,11 +46,56 @@ export class Controls {
     }
     return hit;
   }
+  begin(p, r) {
+    if (this.full) return;
+    return this.hit(p, r) ?? { start: { x: p.x, y: p.y } };
+  }
+  get bin() {
+    return [
+      this.W / 2 - this.unit * 0.17,
+      this.unit * 0.035,
+      this.unit * 0.34,
+      this.unit * 0.12,
+    ];
+  }
+  deleting(c) {
+    const [x, y, w, h] = this.bin;
+    return c.x >= x && c.x <= x + w && c.y >= y && c.y <= y + h;
+  }
+  finish(c) {
+    const g = c?.grab;
+    if (!g) return;
+    if (g.start) {
+      if (g.valid) this.boxes.push(g.preview);
+    } else if (g.moving && this.deleting(c)) {
+      this.boxes = this.boxes.filter((box) => box !== g.box);
+    }
+  }
   apply(cursors) {
+    for (const c of cursors) {
+      const g = c.grab;
+      if (!g?.start) continue;
+      const x = clamp(c.x, 0, this.W),
+        y = clamp(c.y, 0, this.H);
+      const w = Math.abs(x - g.start.x),
+        h = Math.abs(y - g.start.y);
+      g.preview = [Math.min(x, g.start.x), Math.min(y, g.start.y), w, h];
+      g.valid = Math.min(w, h) >= this.unit * 0.145;
+    }
+
     for (const box of this.boxes) {
       const owners = cursors.filter((c) => c.grab?.box === box);
       const [a, b] = owners;
       if (!a) continue;
+      for (const c of owners) {
+        const g = c.grab;
+        if (b || !g.origin) g.origin = { x: c.x, y: c.y };
+        g.moving =
+          !b &&
+          !g.corner &&
+          (g.moving || distance(g.origin, c) > this.unit * 0.055);
+      }
+
       const [x, y, w, h] = box,
         min = this.unit * 0.145;
       let left = x,
@@ -126,7 +171,12 @@ export class Controls {
         y = prev.y + 0.55 * (y - prev.y);
       }
       const hover = this.hit({ x, y });
-      const grab = closed ? (old?.closed ? old.grab : hover) : null;
+      if (!closed && old?.closed) this.finish(old);
+      const grab = closed
+        ? old?.closed
+          ? old.grab
+          : this.begin({ x, y })
+        : null;
       return {
         x,
         y,

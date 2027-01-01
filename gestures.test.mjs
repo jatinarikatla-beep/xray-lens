@@ -27,3 +27,29 @@ c.update([hand(850, 300), hand(1020, 300)], 800);
 c.update([hand(1050, 300), hand(820, 300)], 840);
 assert(b[2] > other[2] && b[3] > other[3]);
 console.log("move, release, independent resize and two-hand scaling passed");
+
+const editor = new Controls(1280, 720, 0);
+let time = 0;
+function frame(x, y, open = false) {
+  editor.update([hand(x, y, open ? 80 : 10)], (time += 40));
+}
+frame(80, 200);
+frame(95, 225);
+frame(95, 225, true);
+assert.equal(editor.boxes.length, 1);
+frame(80, 200);
+frame(230, 340);
+frame(330, 450);
+frame(330, 450, true);
+assert.equal(editor.boxes.length, 2);
+frame(170, 280);
+for (let i = 1; i <= 12; i++) frame(170 + (470 * i) / 12, 280 - (220 * i) / 12);
+assert.equal(editor.boxes.length, 2);
+frame(640, 60, true);
+assert.equal(editor.boxes.length, 1);
+assert.deepEqual(editor.boxes, new Controls(1280, 720, 0).boxes);
+console.log("small pinch ignored, created and deleted only the new box");
+editor.boxes[0] = [500, 0, 300, 250];
+frame(640, 60);
+frame(645, 62, true);
+assert.equal(editor.boxes.length, 1);
